@@ -1,0 +1,124 @@
+name: Reusable CI Workflow
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: 'Node.js version to use (set to empty string to skip)'
+        required: false
+        type: string
+        default: ''
+      python-version:
+        description: 'Python version to use (set to empty string to skip)'
+        required: false
+        type: string
+        default: ''
+      java-version:
+        description: 'Java version to use (set to empty string to skip)'
+        required: false
+        type: string
+        default: ''
+      go-version:
+        description: 'Go version to use (set to empty string to skip)'
+        required: false
+        type: string
+        default: ''
+      run-lint:
+        description: 'Run linting step'
+        required: false
+        type: boolean
+        default: true
+      run-test:
+        description: 'Run test step'
+        required: false
+        type: boolean
+        default: true
+      run-build:
+        description: 'Run build step'
+        required: false
+        type: boolean
+        default: true
+      working-directory:
+        description: 'Working directory for commands'
+        required: false
+        type: string
+        default: '.'
+      lint-command:
+        description: 'Command to run for linting'
+        required: false
+        type: string
+        default: ''
+      test-command:
+        description: 'Command to run for testing'
+        required: false
+        type: string
+        default: ''
+      build-command:
+        description: 'Command to run for building'
+        required: false
+        type: string
+        default: ''
+    secrets:
+      token:
+        description: 'GitHub token for authentication'
+        required: false
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        if: inputs.node-version != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: 'npm'
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Setup Python
+        if: inputs.python-version != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Setup Java
+        if: inputs.java-version != ''
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: 'temurin'
+
+      - name: Setup Go
+        if: inputs.go-version != ''
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+
+      - name: Install dependencies (Node.js)
+        if: inputs.node-version != '' && hashFiles(format('{0}/package-lock.json', inputs.working-directory)) != ''
+        run: npm ci
+
+      - name: Install dependencies (Python)
+        if: inputs.python-version != '' && hashFiles(format('{0}/requirements.txt', inputs.working-directory)) != ''
+        run: pip install -r requirements.txt
+
+      - name: Lint
+        if: inputs.run-lint && inputs.lint-command != ''
+        run: ${{ inputs.lint-command }}
+
+      - name: Test
+        if: inputs.run-test && inputs.test-command != ''
+        run: ${{ inputs.test-command }}
+
+      - name: Build
+        if: inputs.run-build && inputs.build-command != ''
+        run: ${{ inputs.build-command }}
